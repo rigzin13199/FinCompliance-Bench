@@ -1,0 +1,47 @@
+name: Verify Rubrics & Leaderboard
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Validate JSON files
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const files = [
+              "package.json",
+              "benchmarks/hk-sfc-crossborder/rubrics/prelim_28items_v1.4.3_coupled.json",
+              "benchmarks/hk-sfc-crossborder/rubrics/prelim_28items_v1.4.4_decoupled.json",
+              "benchmarks/hk-sfc-crossborder/rubrics/semifinal_step5_9items_v2.2.json",
+              "benchmarks/hk-sfc-crossborder/results/leaderboard_v1.1.json"
+            ];
+            for (const f of files) {
+              JSON.parse(fs.readFileSync(f, "utf8"));
+              console.log("JSON OK:", f);
+            }
+          '
+
+      - name: Verify dual-track scoring & leaderboard consistency
+        run: node scripts/score_rubric.mjs
+
+      - name: Smoke-test provenance CSV template parser (offline schema mode)
+        run: node scripts/verify_urls.mjs benchmarks/hk-sfc-crossborder/templates/02_regulatory_evidence_template.csv --schema-only
